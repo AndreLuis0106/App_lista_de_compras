@@ -1,3 +1,5 @@
+Esse projeto é baseado em uma série de vídeos do canal de YouTube Téo Me Why: https://www.youtube.com/@teomewhy
+
 # 🛒 Lista de Compras Inteligente
 
 Um aplicativo web interativo desenvolvido em Python utilizando o **Streamlit**, desenhado para facilitar a gestão e previsão de compras de supermercado. O sistema conta com inteligência artificial para agilizar o registro de dados e análises baseadas no seu consumo.
