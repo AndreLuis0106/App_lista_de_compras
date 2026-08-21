@@ -1,0 +1,16 @@
+# Ambientes virtuais
+venv/
+env/
+.env
+
+# Arquivos do Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Configurações de editores (opcional)
+.vscode/
+.idea/
+
+# Banco de dados inicial
+compras.db
