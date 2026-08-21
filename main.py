@@ -34,7 +34,28 @@ def get_produtos(engine):
         return df['produto'].sort_values().tolist()
     except Exception as e:
         print(e)
-        return []  # Retorna uma lista vazia em caso de erro
+        return [] 
+
+def show_df_compra(df):
+    df = df.sort_values(["comprar", "dias_desde_ultima_compra"], ascending = False)
+
+    mostrar_tudo = st.checkbox("Mostrar todos os produtos", value = False)
+
+    if not mostrar_tudo:
+        df = df[df['comprar']]
+
+    colmuns_config = {
+        "produto": st.column_config.TextColumn("Valor do produto"),
+        "dt_ultima_compra": st.column_config.DateColumn(label = "Última compra"),
+        "media_valor": st.column_config.NumberColumn(label = "Valor médio", format = "R$ %.2f"),
+        "avg_diff_dias": st.column_config.NumberColumn(label = "Intervalo entre compras", format = "%.2f"),
+        "dias_desde_ultima_compra": st.column_config.NumberColumn(label = "Dias desde última compra", format = "%.2f"),
+        "comprar": st.column_config.CheckboxColumn(label = "Comprar")
+    }
+    st.dataframe(df, column_config=colmuns_config, hide_index = True)
+
+    if df["comprar"].max() == 0:
+        st.success(f"Não há a nada a ser comprado considerando {numero_dias_adiante} de mercado.")
 
 st.set_page_config(page_title = "Lista Inteligente")
 
@@ -52,20 +73,16 @@ try:
     
     df_stats = pd.read_sql(query, engine)
     df_stats['comprar'] = df_stats['dias_desde_ultima_compra'] + numero_dias_adiante > df_stats['avg_dias_entre_compras']
-    df_comprar = df_stats[df_stats['comprar']]
 
 except Exception as e:
-    print(e)
-    df_comprar = pd.DataFrame()  
+    print(e) 
     df_stats = pd.DataFrame()
 
 
 if df_stats.empty:
     st.warning("Não há dados disponíveis. Registre uma compra")
-elif df_comprar.empty:
-    st.success("Não há produtos a serem comprados {numero_dias_adiante} de mercado")
 else:
-    st.dataframe(df_stats)
+    show_df_compra(df_stats)
 
 st.markdown("## Adicionar compras")
 

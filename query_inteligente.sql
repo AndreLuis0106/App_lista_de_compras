@@ -1,12 +1,12 @@
 WITH tb_compras AS (
     SELECT dt_compra,
             produto,
-            avg(valor_produto) AS media_valor,
+            avg(valor_produto) AS media_valor
     FROM compras
     GROUP BY dt_compra, produto
 ),
 
-WITH tb_lag AS (
+tb_lag AS (
     SELECT *,
         lag(dt_compra) OVER (PARTITION BY produto ORDER BY dt_compra) AS dt_compra_anterior
     FROM tb_compras 
