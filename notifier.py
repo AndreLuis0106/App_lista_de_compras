@@ -24,8 +24,12 @@ def main():
 
         # Número padrão de dias definido pelo usuário
         numero_dias_adiante = 7
-        df_stats['comprar'] = df_stats['dias_desde_ultima_compra'] + numero_dias_adiante > df_stats['avg_dias_entre_compras']
+        # Ensure columns are numeric to handle None values (converted to NaN)
+        df_stats['avg_dias_entre_compras'] = pd.to_numeric(df_stats['avg_dias_entre_compras'], errors='coerce')
+        df_stats['dias_desde_ultima_compra'] = pd.to_numeric(df_stats['dias_desde_ultima_compra'], errors='coerce')
         
+        df_stats['comprar'] = df_stats['dias_desde_ultima_compra'] + numero_dias_adiante > df_stats['avg_dias_entre_compras']
+
         produtos_para_comprar = df_stats[df_stats['comprar']]['produto'].tolist()
         
         if produtos_para_comprar:

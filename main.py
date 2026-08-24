@@ -1,5 +1,6 @@
 import streamlit as st
 import pandas as pd
+import altair as alt
 import sqlalchemy 
 import datetime
 import json
@@ -36,6 +37,30 @@ def get_produtos(engine):
         print(e)
         return [] 
 
+def get_valor_total(engine):
+    try:
+        query = "SELECT SUM(valor_produto) FROM compras"
+        df = pd.read_sql(query, engine)
+        return df['SUM(valor_produto)'][0]
+    except Exception as e:
+        print(e)
+        return 0.00
+
+def get_valor_mensal(engine):
+    try:
+        query = """
+            SELECT strftime('%Y-%m', dt_compra) as mes, 
+                   SUM(valor_produto) as total_gasto 
+            FROM compras 
+            WHERE dt_compra IS NOT NULL AND dt_compra != ''
+            GROUP BY strftime('%Y-%m', dt_compra)
+            ORDER BY mes
+        """
+        df = pd.read_sql(query, engine)
+        return df
+    except Exception as e:
+        print(e)
+        return pd.DataFrame()
 def show_df_compra(df):
     df = df.sort_values(["comprar", "dias_desde_ultima_compra"], ascending = False)
 
@@ -45,7 +70,7 @@ def show_df_compra(df):
         df = df[df['comprar']]
 
     colmuns_config = {
-        "produto": st.column_config.TextColumn("Valor do produto"),
+        "produto": st.column_config.TextColumn("Produto"),
         "dt_ultima_compra": st.column_config.DateColumn(label = "Última compra"),
         "media_valor": st.column_config.NumberColumn(label = "Valor médio", format = "R$ %.2f"),
         "avg_diff_dias": st.column_config.NumberColumn(label = "Intervalo entre compras", format = "%.2f"),
@@ -63,6 +88,37 @@ st.markdown("# Lista de compras inteligente")
 
 produtos = get_produtos(engine)
 
+total_gasto = get_valor_total(engine)
+
+st.markdown("### Total gasto")
+st.write(f":red[R$ {total_gasto:.2f}]")
+
+df_mensal = get_valor_mensal(engine)
+if not df_mensal.empty:
+    st.markdown("### Gasto Mensal")
+    
+    # Remove rows where mes is None just in case (the SQL query now handles most of it)
+    df_mensal = df_mensal.dropna(subset=['mes'])
+    
+    if not df_mensal.empty:
+        bars = alt.Chart(df_mensal).mark_bar().encode(
+            x=alt.X('mes:O', title='Mês', axis=alt.Axis(labelAngle=0)),
+            y=alt.Y('total_gasto:Q', title='Total Gasto (R$)'),
+            color=alt.Color('mes:O', legend=alt.Legend(orient='bottom', title='Mês'))
+        )
+        
+        text = bars.mark_text(
+            align='center',
+            baseline='bottom',
+            dy=-5,
+            color='yellow',
+            clip=False
+        ).encode(
+            text=alt.Text('total_gasto:Q', format='.2f')
+        )
+        
+        st.altair_chart(bars + text, use_container_width=True)
+
 try:
     col, _ = st.columns(2)
 
@@ -72,6 +128,11 @@ try:
                                            step=1)
     
     df_stats = pd.read_sql(query, engine)
+    
+    # Ensure columns are numeric to handle None values (converted to NaN)
+    df_stats['avg_dias_entre_compras'] = pd.to_numeric(df_stats['avg_dias_entre_compras'], errors='coerce')
+    df_stats['dias_desde_ultima_compra'] = pd.to_numeric(df_stats['dias_desde_ultima_compra'], errors='coerce')
+    
     df_stats['comprar'] = df_stats['dias_desde_ultima_compra'] + numero_dias_adiante > df_stats['avg_dias_entre_compras']
 
 except Exception as e:
@@ -115,6 +176,8 @@ with tab_historico:
 
     if open_file:
         df = pd.read_csv(open_file)
+        if 'dt_compra' in df.columns:
+            df['dt_compra'] = pd.to_datetime(df['dt_compra'], format='mixed', dayfirst=True).dt.strftime('%Y-%m-%d')
         df= st.data_editor(df)
 
         if st.button("Salvar dados da compra", on_click = None):
@@ -128,6 +191,8 @@ with tab_nota_fiscal:
 
     if open_img:
         df = process_nf(prompt, open_img)
+        if 'dt_compra' in df.columns:
+            df['dt_compra'] = pd.to_datetime(df['dt_compra'], format='mixed', dayfirst=True).dt.strftime('%Y-%m-%d')
         st.data_editor(df)
         if st.button("Salvar dados da compra", on_click = None):
                 df.to_sql('compras', con=engine, if_exists='append', index=False)
