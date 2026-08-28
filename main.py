@@ -61,7 +61,7 @@ def get_valor_mensal(engine):
     except Exception as e:
         print(e)
         return pd.DataFrame()
-def show_df_compra(df):
+def show_df_compra(df, numero_dias_adiante):
     df = df.sort_values(["comprar", "dias_desde_ultima_compra"], ascending = False)
 
     mostrar_tudo = st.checkbox("Mostrar todos os produtos", value = False)
@@ -143,7 +143,7 @@ except Exception as e:
 if df_stats.empty:
     st.warning("Não há dados disponíveis. Registre uma compra")
 else:
-    show_df_compra(df_stats)
+    show_df_compra(df_stats, numero_dias_adiante)
 
 st.markdown("## Adicionar compras")
 
@@ -167,8 +167,8 @@ with tab_produto:
         }
 
         df_insert = pd.DataFrame([data])
-        df_insert.to_sql("Compras", engine, if_exists = "append", index = False)
-        st.success("Produto registrada com sucesso!")
+        df_insert.to_sql("compras", engine, if_exists = "append", index = False)
+        st.success("Produto registrado com sucesso!")
 
 with tab_historico:
     st.markdown("## Importar histórico de compras")
@@ -180,7 +180,7 @@ with tab_historico:
             df['dt_compra'] = pd.to_datetime(df['dt_compra'], format='mixed', dayfirst=True).dt.strftime('%Y-%m-%d')
         df= st.data_editor(df)
 
-        if st.button("Salvar dados da compra", on_click = None):
+        if st.button("Salvar dados da compra", key="salvar_historico"):
             df.to_sql('compras', con=engine, if_exists='append', index=False)
             st.success("Dados salvos com sucesso!")
 
@@ -193,7 +193,7 @@ with tab_nota_fiscal:
         df = process_nf(prompt, open_img)
         if 'dt_compra' in df.columns:
             df['dt_compra'] = pd.to_datetime(df['dt_compra'], format='mixed', dayfirst=True).dt.strftime('%Y-%m-%d')
-        st.data_editor(df)
-        if st.button("Salvar dados da compra", on_click = None):
-                df.to_sql('compras', con=engine, if_exists='append', index=False)
-                st.success("Dados salvos com sucesso!")
+        df = st.data_editor(df)
+        if st.button("Salvar dados da compra", key="salvar_nf"):
+            df.to_sql('compras', con=engine, if_exists='append', index=False)
+            st.success("Dados salvos com sucesso!")

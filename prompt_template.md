@@ -2,7 +2,7 @@
 
 'Considere a imagem da nota fiscal para extrair as seguintes informações?
 - nome do produto
-- valor unitário do produto
+- valor total do produto na compra
 - data da compra
 
 ## Nome do Produto
@@ -16,7 +16,7 @@ Molho de tomate
 Queijo muçarela 
 
 ## Valor Produto
-Para valor unitário, em caso de unidade inteiras, considerar o valor unitario. Caso seja em kilogramas, considerar o valor total.
+Considere sempre o valor TOTAL cobrado por aquele item específico na compra. Ou seja, se a pessoa comprou 3 unidades de leite por R$ 4,00 cada, o valor do produto deve ser R$ 12,00. Caso seja em quilogramas, considerar o valor total.
 
 ## Resposta
 
