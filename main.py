@@ -160,9 +160,12 @@ with tab_produto:
     valor = st.number_input("Valor", min_value=0.01)
 
     if st.button("Registrar compra"):
+        # Capitaliza apenas a 1a letra da 1a palavra; demais palavras ficam minusculas
+        _palavras = produto.strip().split()
+        produto_normalizado = " ".join([_palavras[0].capitalize()] + [p.lower() for p in _palavras[1:]]) if _palavras else produto
         data = {
             "dt_compra": datetime.datetime.now().strftime("%Y-%m-%d"),
-            "produto": produto.title(),
+            "produto": produto_normalizado,
             "valor_produto": valor
         }
 
