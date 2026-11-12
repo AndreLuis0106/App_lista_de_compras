@@ -8,18 +8,6 @@ def generate(prompt, img, img_mime):
     )
 
     model = 'gemini-3.1-flash-lite'
-    contents = [
-        types.Content(
-            role = "user",
-            parts = [
-                types.Part.from_bytes(
-                    mime_type = img_mime,
-                    data = img,
-                ),
-                types.Part.from_text(text = prompt),
-            ],
-        ),
-    ]
 
     generate_content_config = types.GenerateContentConfig(
         thinking_config = types.ThinkingConfig(
@@ -27,14 +15,20 @@ def generate(prompt, img, img_mime):
         response_mime_type = "application/json",
     )
 
-    response = client.models.generate_content(
+    chat = client.chats.create(
         model = model,
-        contents = contents,
-        config = generate_content_config
+        config = generate_content_config,
     )
+
+    response = chat.send_message([
+        types.Part.from_bytes(
+            mime_type = img_mime,
+            data = img,
+        ),
+        types.Part.from_text(text = prompt),
+    ])
 
     return response
 
 if __name__ == "__main__":
     generate()
- 

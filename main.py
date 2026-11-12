@@ -61,6 +61,14 @@ def get_valor_mensal(engine):
     except Exception as e:
         print(e)
         return pd.DataFrame()
+
+def load_df_stats(query, engine, numero_dias_adiante):
+    df = pd.read_sql(query, engine)
+    df['avg_dias_entre_compras'] = pd.to_numeric(df['avg_dias_entre_compras'], errors='coerce')
+    df['dias_desde_ultima_compra'] = pd.to_numeric(df['dias_desde_ultima_compra'], errors='coerce')
+    df['comprar'] = df['dias_desde_ultima_compra'] + numero_dias_adiante > df['avg_dias_entre_compras']
+    return df
+
 def show_df_compra(df, numero_dias_adiante):
     df = df.sort_values(["comprar", "dias_desde_ultima_compra"], ascending = False)
 
@@ -117,8 +125,9 @@ if not df_mensal.empty:
             text=alt.Text('total_gasto:Q', format='.2f')
         )
         
-        st.altair_chart(bars + text, use_container_width=True)
+        st.altair_chart(bars + text, width='stretch')
 
+# --- Tabela de produtos a comprar ---
 try:
     col, _ = st.columns(2)
 
@@ -126,13 +135,21 @@ try:
                                            min_value=1, 
                                            max_value=60,
                                            step=1)
-    
-    df_stats = pd.read_sql(query, engine)
-    
-    # Ensure columns are numeric to handle None values (converted to NaN)
+
+    # Inicializa o df_stats no session_state na primeira vez
+    if 'df_stats' not in st.session_state:
+        st.session_state.df_stats = load_df_stats(query, engine, numero_dias_adiante)
+
+    if st.button("🔄 Atualizar lista"):
+        st.session_state.df_stats = load_df_stats(query, engine, numero_dias_adiante)
+        st.rerun()
+
+    df_stats = st.session_state.df_stats
+
+    # Recalcula 'comprar' caso numero_dias_adiante mude sem apertar o botão
+    df_stats = df_stats.copy()
     df_stats['avg_dias_entre_compras'] = pd.to_numeric(df_stats['avg_dias_entre_compras'], errors='coerce')
     df_stats['dias_desde_ultima_compra'] = pd.to_numeric(df_stats['dias_desde_ultima_compra'], errors='coerce')
-    
     df_stats['comprar'] = df_stats['dias_desde_ultima_compra'] + numero_dias_adiante > df_stats['avg_dias_entre_compras']
 
 except Exception as e:
@@ -193,10 +210,37 @@ with tab_nota_fiscal:
     open_img = st.file_uploader("Importe a nota fiscal", type=["png", "jpg", "jpeg"])
 
     if open_img:
-        df = process_nf(prompt, open_img)
-        if 'dt_compra' in df.columns:
-            df['dt_compra'] = pd.to_datetime(df['dt_compra'], format='mixed', dayfirst=True).dt.strftime('%Y-%m-%d')
-        df = st.data_editor(df)
+        # Inicializa o df da NF no session_state para permitir exclusão de linhas
+        cache_key = f"nf_{open_img.name}_{open_img.size}"
+        if cache_key not in st.session_state:
+            df_nf = process_nf(prompt, open_img)
+            if 'dt_compra' in df_nf.columns:
+                df_nf['dt_compra'] = pd.to_datetime(df_nf['dt_compra'], format='mixed', dayfirst=True).dt.strftime('%Y-%m-%d')
+            st.session_state[cache_key] = df_nf
+
+        df_nf = st.session_state[cache_key]
+
+        st.markdown("**Produtos identificados** — edite ou remova linhas antes de salvar:")
+
+        # Exibe cada produto com um botão de excluir ao lado
+        indices_para_remover = []
+        for idx, row in df_nf.iterrows():
+            col_info, col_btn = st.columns([5, 1])
+            with col_info:
+                st.write(f"📦 **{row['produto']}** — R$ {row['valor_produto']:.2f} ({row.get('dt_compra', '')})")
+            with col_btn:
+                if st.button("🗑️", key=f"del_{cache_key}_{idx}", help="Remover produto"):
+                    indices_para_remover.append(idx)
+
+        if indices_para_remover:
+            st.session_state[cache_key] = df_nf.drop(index=indices_para_remover).reset_index(drop=True)
+            st.rerun()
+
+        # Editor para ajustes finos
+        df_nf_editado = st.data_editor(st.session_state[cache_key], hide_index=True)
+
         if st.button("Salvar dados da compra", key="salvar_nf"):
-            df.to_sql('compras', con=engine, if_exists='append', index=False)
+            df_nf_editado.to_sql('compras', con=engine, if_exists='append', index=False)
+            # Limpa o cache da NF após salvar
+            del st.session_state[cache_key]
             st.success("Dados salvos com sucesso!")
