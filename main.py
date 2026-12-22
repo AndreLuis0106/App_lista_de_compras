@@ -1,10 +1,12 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import pandas as pd
 import altair as alt
 import sqlalchemy 
 import datetime
 import json
 import os
+import threading
 import dotenv
 dotenv.load_dotenv()
 
@@ -14,10 +16,10 @@ from gen_ai import generate
 
 engine = sqlalchemy.create_engine('sqlite:///compras.db')
 
-with open("query_inteligente.sql", "r") as query_file:
+with open("query_inteligente.sql", "r", encoding="utf-8") as query_file:
     query = query_file.read()
 
-with open("prompt_template.md", "r") as prompt_file:
+with open("prompt_template.md", "r", encoding="utf-8") as prompt_file:
     prompt = prompt_file.read()
 
 @st.cache_resource(ttl = '10minutes')
@@ -90,9 +92,37 @@ def show_df_compra(df, numero_dias_adiante):
     if df["comprar"].max() == 0:
         st.success(f"Não há a nada a ser comprado considerando {numero_dias_adiante} de mercado.")
 
-st.set_page_config(page_title = "Lista Inteligente")
+def shutdown_app():
+    """Exibe aviso de encerramento, tenta fechar a aba e desliga o servidor Streamlit."""
+    st.warning("Servidor encerrado! Você já pode fechar esta aba do navegador.")
+    components.html(
+        """
+        <script>
+            try {
+                window.top.open('', '_self', '');
+                window.top.close();
+            } catch (e) {}
+            try {
+                window.parent.open('', '_self', '');
+                window.parent.close();
+            } catch (e) {}
+        </script>
+        """,
+        height=0,
+    )
+    threading.Timer(0.8, lambda: os._exit(0)).start()
+    st.stop()
 
-st.markdown("# Lista de compras inteligente")
+
+st.set_page_config(page_title="Lista Inteligente", page_icon="icone.ico")
+
+col_titulo, col_fechar = st.columns([4, 1])
+with col_titulo:
+    st.markdown("# Lista de compras inteligente")
+with col_fechar:
+    st.write("")
+    if st.button("⏻ Fechar app", help="Desliga o servidor e encerra o aplicativo"):
+        shutdown_app()
 
 produtos = get_produtos(engine)
 
